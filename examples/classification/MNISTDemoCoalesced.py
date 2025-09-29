@@ -3,7 +3,7 @@ import argparse
 from tmu.data import MNIST
 from tmu.models.classification.coalesced_classifier import TMCoalescedClassifier
 from tmu.tools import BenchmarkTimer
-
+import numpy as np
 _LOGGER = logging.getLogger(__name__)
 
 def metrics(args):
@@ -21,11 +21,18 @@ def main(args):
 
     data = MNIST().get()
 
+    
+    
+    # Reshape MNist from 768 to 28x28
+    data["x_train"] = data["x_train"].reshape(-1, 28, 28)
+    data["x_test"] = data["x_test"].reshape(-1, 28, 28)
+
     tm = TMCoalescedClassifier(
         number_of_clauses=args.num_clauses,
         T=args.T,
         s=args.s,
         platform=args.platform,
+        patch_dim=(7,7),
         weighted_clauses=args.weighted_clauses,
         focused_negative_sampling=args.focused_negative_sampling
     )
@@ -64,20 +71,37 @@ def main(args):
             f"Training Time: {benchmark1.elapsed():.2f}s, "
             f"Testing Time: {benchmark2.elapsed():.2f}s"
         )
-
+   
+    clause_matrix = tm.clause_bank.get_literals()
+    np.savetxt("/home/iit/Desktop/CTM/CTM PROJECT FILES/Model Extraction/clauses_5_1.txt", clause_matrix, fmt = "%d")
+    print("Saved Clauses Successfully!")
+    # weight_matrix = np.zeros((10,128))
+    # for i in range(tm.number_of_classes):
+    #     for j in range ( tm.number_of_clauses):
+    #         weight_matrix[i,j] = tm.get_weight(i,j)
+    # np.savetxt("/home/iit/Desktop/CTM/CTM PROJECT FILES/Model Extraction/clauses.txt", weight_matrix[i,j],fmt="%d")
+    weight_matrix = np.zeros((tm.number_of_classes,tm.number_of_clauses))
+    for i in range(tm.number_of_classes):
+        weight_matrix[i,:] = tm.get_weights(i)
+    # weight_matrix = tm.get_weights()    
+    np.savetxt("/home/iit/Desktop/CTM/CTM PROJECT FILES/Model Extraction/weights_5_1.txt", weight_matrix, fmt = "%d")
+    print("Saved Weights Successfully!")
     return experiment_results
 
 
 def default_args(**kwargs):
-    default_clauses = 20000 // 5
+    # default_clauses = 20000 // 5
+    default_clauses = 140
     parser = argparse.ArgumentParser()
     parser.add_argument("--num-clauses", default=default_clauses, type=int)
-    parser.add_argument("--T", default=default_clauses // 4, type=int)
-    parser.add_argument("--s", default=10.0, type=float)
+    # parser.add_argument("--T", default=default_clauses // 4, type=int)
+    parser.add_argument("--T", default=40, type=int)
+    # parser.add_argument("--s", default=10.0, type=float)
+    parser.add_argument("--s", default=5, type=float)
     parser.add_argument("--weighted-clauses", default=True, type=bool)
     parser.add_argument("--platform", default='CPU', type=str)
     parser.add_argument("--focused-negative-sampling", default=True, type=bool)
-    parser.add_argument("--epochs", default=60, type=int)
+    parser.add_argument("--epochs", default=5, type=int)
     args = parser.parse_args()
     for key, value in kwargs.items():
         if key in args.__dict__:
